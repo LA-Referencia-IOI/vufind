@@ -128,9 +128,11 @@ namespace VuFindTest\Backend\HybridSearch {
                             }
                             $vector = $vector['parent']['query'];
                         }
-                        return $vector === ['vectorSimilarity' => [
-                            'f' => 'my_vector', 'minReturn' => 0.85, 'query' => '[0.11,0.22]',
-                        ]]
+                        $expected = ['f' => 'my_vector', 'minReturn' => 0.85, 'query' => '[0.11,0.22]'];
+                        if ($nested) {
+                            $expected['minTraverse'] = 0.84;
+                        }
+                        return $vector === ['vectorSimilarity' => $expected]
                             && $data['params']['combiner.algorithm'] === 'rrf'
                             && ($data['queries']['lexical']['lucene']['query'] ?? null) === 'hello world';
                     }), $this->anything())->willReturn('{}');
@@ -139,7 +141,16 @@ namespace VuFindTest\Backend\HybridSearch {
                 $queryBuilder = $this->createMock(QueryBuilder::class);
                 $queryBuilder->method('build')->willReturn(new ParamBag(['q' => 'hello world']));
                 $backend = new Backend(
-                    $connector, $embeddingService, 'my_vector', '0.85', 60, 10, $nested, true, 'vectorSimilarity'
+                    $connector,
+                    $embeddingService,
+                    'my_vector',
+                    '0.85',
+                    60,
+                    10,
+                    $nested,
+                    true,
+                    'vectorSimilarity',
+                    $nested ? 0.84 : null
                 );
                 $backend->setQueryBuilder($queryBuilder);
                 $backend->rawJsonSearch(new Query('hello world'), 0, 10);

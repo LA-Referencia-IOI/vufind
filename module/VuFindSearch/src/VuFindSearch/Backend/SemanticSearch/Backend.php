@@ -77,6 +77,7 @@ class Backend extends SolrBackend
      * @param string           $queryParser      Query parser type
      * @param bool             $vectorMultivalued Whether vector field is multivalued
      * @param bool             $highlightEnabled Whether highlighting is enabled
+     * @param ?float           $minTraverse      Minimum similarity for graph traversal
      */
     public function __construct(
         Connector $connector,
@@ -86,7 +87,8 @@ class Backend extends SolrBackend
         $topK = 10,
         $queryParser = 'knn',
         $vectorMultivalued = true,
-        $highlightEnabled = true
+        $highlightEnabled = true,
+        protected ?float $minTraverse = null
     ) {
         parent::__construct($connector);
         $this->embeddingService = $embeddingService;
@@ -188,51 +190,35 @@ class Backend extends SolrBackend
      * @param string   $vectorString Vector literal for Solr parsers
      *
      * @return string
-     */    
+     */
     protected function buildSemanticQuery(ParamBag $params, string $vectorString): string
     {
-        if ($this->vectorMultivalued) {
-            if ($this->queryParser === 'vectorSimilarity') {
-                $params->set(
-                    'children.q',
-                    sprintf(
-                        '{!vectorSimilarity f=%s minReturn=%f}%s',
-                        $this->vectorField,
-                        $this->minScore,
-                        $vectorString
-                    )
-                );
-            } else {
-                // Removido filteredSearchThreshold=60 para deixar o Lucene decidir a melhor estratégia
-                $params->set(
-                    'children.q',
-                    sprintf(
-                        '{!knn f=%s topK=%d childrenOf=$allParents}%s',
-                        $this->vectorField,
-                        $this->topK,
-                        $vectorString
-                    )
-                );
-            }
-
-            $params->set('allParents', '*:* -_nest_path_:*');
-            return '{!parent which=$allParents score=max v=$children.q}';
-        }
-
         if ($this->queryParser === 'vectorSimilarity') {
-            return sprintf(
-                '{!vectorSimilarity f=%s minReturn=%f}%s',
+            $traverse = $this->minTraverse === null ? '' : sprintf(' minTraverse=%F', $this->minTraverse);
+            $vectorQuery = sprintf(
+                '{!vectorSimilarity f=%s minReturn=%F%s}%s',
                 $this->vectorField,
                 $this->minScore,
+                $traverse,
+                $vectorString
+            );
+        } else {
+            $childrenOf = $this->vectorMultivalued ? ' childrenOf=$allParents' : '';
+            $vectorQuery = sprintf(
+                '{!knn f=%s topK=%d%s}%s',
+                $this->vectorField,
+                $this->topK,
+                $childrenOf,
                 $vectorString
             );
         }
 
-        return sprintf(
-            '{!knn f=%s topK=%d}%s',
-            $this->vectorField,
-            $this->topK,
-            $vectorString
-        );
+        if ($this->vectorMultivalued) {
+            $params->set('children.q', $vectorQuery);
+            $params->set('allParents', '*:* -_nest_path_:*');
+            return '{!parent which=$allParents score=max v=$children.q}';
+        }
+
+        return $vectorQuery;
     }
 }

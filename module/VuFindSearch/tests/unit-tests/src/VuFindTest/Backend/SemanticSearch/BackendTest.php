@@ -90,7 +90,7 @@ namespace VuFindTest\Backend\SemanticSearch {
                             && $params->get('rows') === [10]
                             && $params->get('start') === [5]
                             && !empty($q[0])
-                            && str_contains($q[0], '{!vectorSimilarity f=my_vector minReturn=0.700000}')
+                            && str_contains($q[0], '{!vectorSimilarity f=my_vector minReturn=0.700000 minTraverse=0.690000}')
                             && null === $params->get('fq')
                             && !empty($params->get('fl'))
                             && str_contains(implode(',', $params->get('fl')), 'score')
@@ -111,7 +111,9 @@ namespace VuFindTest\Backend\SemanticSearch {
             $queryBuilder->method('build')
                 ->willReturn(new ParamBag(['q' => 'title:foo', 'qf' => 'title^2', 'qt' => 'edismax', 'defType' => 'edismax', 'mm' => '1<75%']));
 
-            $backend = new Backend($connector, $embeddingService, 'my_vector', 0.7, 10, 'vectorSimilarity', false);
+            $backend = new Backend(
+                $connector, $embeddingService, 'my_vector', 0.7, 10, 'vectorSimilarity', false, true, 0.69
+            );
             $backend->setQueryBuilder($queryBuilder);
             $backend->rawJsonSearch(new Query('hello world'), 5, 10);
         }

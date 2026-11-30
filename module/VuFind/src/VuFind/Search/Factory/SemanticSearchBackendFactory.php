@@ -102,7 +102,8 @@ class SemanticSearchBackendFactory extends AbstractSolrBackendFactory
             $topK,
             $queryParser,
             $vectorMultivalued,
-            $this->getEmbeddingBool($embeddingConfig, 'highlight_enabled', true)
+            $this->getEmbeddingBool($embeddingConfig, 'highlight_enabled', true),
+            $embeddingConfig->min_traverse ?? null
         );
 
         $pageSize = $this->getIndexConfig('record_batch_size', 100);
