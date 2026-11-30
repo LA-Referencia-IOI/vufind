@@ -85,6 +85,7 @@ class Backend extends SolrBackend
      * @param bool                                 $vectorMultivalued Whether vector field is multivalued
      * @param bool                                 $highlightEnabled Whether highlighting is enabled
      * @param string                               $queryParser Vector query parser
+     * @param ?float                               $minTraverse Minimum similarity for graph traversal
      */
     public function __construct(
         $connector,
@@ -95,7 +96,8 @@ class Backend extends SolrBackend
         $topK,
         $vectorMultivalued = true,
         $highlightEnabled = true,
-        $queryParser = 'knn'
+        $queryParser = 'knn',
+        protected ?float $minTraverse = null
     ) {
         parent::__construct($connector);
         $this->embeddingService = $embeddingService;
@@ -244,6 +246,9 @@ class Backend extends SolrBackend
                     'query' => $vectorString,
                 ],
             ];
+            if ($this->minTraverse !== null) {
+                $vectorQuery['vectorSimilarity']['minTraverse'] = $this->minTraverse;
+            }
         } else {
             $vectorQuery = [
                 'knn' => [

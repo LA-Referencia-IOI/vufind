@@ -76,6 +76,7 @@ class HybridSearchBackendFactory extends AbstractSolrBackendFactory
             $vectorMultivalued,
             $this->getEmbeddingBool($embeddingConfig, 'highlight_enabled', true),
             $embeddingConfig->query_parser ?? 'knn',
+            $embeddingConfig->min_traverse ?? null,
         );
 
         $pageSize = $this->getIndexConfig('record_batch_size', 100);
