@@ -78,6 +78,8 @@ class Backend extends SolrBackend
      * @param bool             $vectorMultivalued Whether vector field is multivalued
      * @param bool             $highlightEnabled Whether highlighting is enabled
      * @param ?float           $minTraverse      Minimum similarity for graph traversal
+     * @param bool             $earlyTermination Enable knn earlyTermination
+     * @param ?float           $efSearchScaleFactor knn efSearchScaleFactor
      */
     public function __construct(
         Connector $connector,
@@ -88,7 +90,9 @@ class Backend extends SolrBackend
         $queryParser = 'knn',
         $vectorMultivalued = true,
         $highlightEnabled = true,
-        protected ?float $minTraverse = null
+        protected ?float $minTraverse = null,
+        protected bool $earlyTermination = true,
+        protected ?float $efSearchScaleFactor = null
     ) {
         parent::__construct($connector);
         $this->embeddingService = $embeddingService;
@@ -203,11 +207,16 @@ class Backend extends SolrBackend
                 $vectorString
             );
         } else {
+            $earlyTermination = $this->earlyTermination ? ' earlyTermination=true' : '';
+            if ($this->efSearchScaleFactor !== null) {
+                $earlyTermination .= sprintf(' efSearchScaleFactor=%s', $this->efSearchScaleFactor);
+            }
             $childrenOf = $this->vectorMultivalued ? ' childrenOf=$allParents' : '';
             $vectorQuery = sprintf(
-                '{!knn f=%s topK=%d%s}%s',
+                '{!knn f=%s topK=%d%s%s}%s',
                 $this->vectorField,
                 $this->topK,
+                $earlyTermination,
                 $childrenOf,
                 $vectorString
             );
