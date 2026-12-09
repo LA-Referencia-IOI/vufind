@@ -7,7 +7,7 @@ foreach ($keys as $key) {
 $browserModel = \VuFind\Service\SemanticSearch\BrowserQueryVector::configuration($this->config()->get('embedding')->Embedding->toArray());
 $report = $this->url('feedback-form', ['id' => 'SemanticSearchProblem']);
 ?>
-<section class="border rounded p-3 mb-3" aria-labelledby="local-model-heading" data-vector-status data-report="<?= $this->escapeHtmlAttr($report) ?>"
+<section class="border rounded p-3 my-3" aria-labelledby="local-model-heading" data-vector-status data-report="<?= $this->escapeHtmlAttr($report) ?>"
      data-model-config="<?= $this->escapeHtmlAttr(json_encode($browserModel, JSON_THROW_ON_ERROR)) ?>"
      data-messages="<?= $this->escapeHtmlAttr(json_encode($messages, JSON_THROW_ON_ERROR)) ?>">
   <h2 id="local-model-heading" class="h6 mb-1"><?= $this->transEsc('browser_vector_heading') ?></h2>
