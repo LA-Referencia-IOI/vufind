@@ -29,6 +29,13 @@
   <?php return; // if permission is denied, don't render the rest of the template! ?>
 <?php endif; ?>
 
+<?php if (in_array(explode(':', $searchClassId)[0], ['SemanticSearch', 'HybridSearch'], true)
+    && ($this->config()->get('embedding')->Embedding->query_vector_source ?? 'server') === 'browser_only'): ?>
+  <div data-vector-panel="<?= $this->escapeHtmlAttr($searchClassId) ?>"
+       data-model-input="<?= $this->escapeHtmlAttr(\VuFind\Service\SemanticSearch\EmbeddingService::normalizeText($lookfor)) ?>"
+       data-url="<?= $this->escapeHtmlAttr($this->url('home') . 'Combined/Result' . '?' . http_build_query(['id' => $searchClassId, 'lookfor' => $lookfor, 'type' => $params->getSearchHandler() ?? ''])) ?>"></div>
+  <?php return; ?>
+<?php endif; ?>
 <p><?=$this->icon('spinner') ?> <?=$this->transEsc('loading_ellipsis')?></p>
 <?=$this->assetManager()->outputInlineScriptString($loadJs)?>
 <noscript><?=$this->transEsc('Please enable JavaScript.')?></noscript>

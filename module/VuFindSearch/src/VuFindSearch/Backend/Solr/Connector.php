@@ -246,15 +246,16 @@ class Connector implements \Psr\Log\LoggerAwareInterface
     /**
      * Execute a search.
      *
-     * @param ParamBag $params Parameters
+     * @param ParamBag $params    Parameters
+     * @param bool     $sensitive Whether to protect the request data
      *
      * @return string
      */
-    public function search(ParamBag $params)
+    public function search(ParamBag $params, bool $sensitive = false)
     {
         $handler = $this->map->getHandler(__FUNCTION__);
         $this->map->prepare(__FUNCTION__, $params);
-        return $this->query($handler, $params, true);
+        return $this->query($handler, $params, !$sensitive, $sensitive);
     }
 
     /**
@@ -262,13 +263,19 @@ class Connector implements \Psr\Log\LoggerAwareInterface
      *
      * @param string    $handler SOLR request handler to use
      * @param string    $json    JSON body
-     * @param ?ParamBag $params  Additional parameters
+     * @param ?ParamBag $params    Additional parameters
+     * @param bool      $sensitive Whether to protect the request data
      *
      * @return string Response body
      */
-    public function postJson(string $handler, string $json, ?ParamBag $params = null)
+    public function postJson(string $handler, string $json, ?ParamBag $params = null, bool $sensitive = false)
     {
         $params = $params ?: new ParamBag();
+        if ($sensitive) {
+            $params = clone $params;
+            $params->set('logParamsList', '');
+            $params->set('echoParams', 'none');
+        }
         $urlSuffix = '/' . $handler;
         if (count($params) > 0) {
             $urlSuffix .= '?' . implode('&', $params->request());
@@ -281,7 +288,7 @@ class Connector implements \Psr\Log\LoggerAwareInterface
                 ->addHeaderLine('Content-Length', strlen($json));
         };
 
-        return $this->trySolrUrls(Request::METHOD_POST, $urlSuffix, $callback);
+        return $this->trySolrUrls(Request::METHOD_POST, $urlSuffix, $callback, sensitive: $sensitive);
     }
 
     /**
@@ -336,14 +343,20 @@ class Connector implements \Psr\Log\LoggerAwareInterface
      * @param string   $handler   SOLR request handler to use
      * @param ParamBag $params    Request parameters
      * @param bool     $cacheable Whether the query is cacheable
+     * @param bool     $sensitive Whether to protect the request data
      *
      * @return string Response body
      */
-    public function query($handler, ParamBag $params, bool $cacheable = false)
+    public function query($handler, ParamBag $params, bool $cacheable = false, bool $sensitive = false)
     {
+        if ($sensitive) {
+            $params = clone $params;
+            $params->set('logParamsList', '');
+            $params->set('echoParams', 'none');
+        }
         $urlSuffix = '/' . $handler;
         $paramString = implode('&', $params->request());
-        if (strlen($paramString) > self::MAX_GET_URL_LENGTH) {
+        if ($sensitive || strlen($paramString) > self::MAX_GET_URL_LENGTH) {
             $method = Request::METHOD_POST;
             $callback = function ($client) use ($paramString): void {
                 $client->setRawBody($paramString);
@@ -356,8 +369,10 @@ class Connector implements \Psr\Log\LoggerAwareInterface
             $callback = null;
         }
 
-        $this->debug(sprintf('Query %s', $paramString));
-        return $this->trySolrUrls($method, $urlSuffix, $callback, $cacheable);
+        if (!$sensitive) {
+            $this->debug(sprintf('Query %s', $paramString));
+        }
+        return $this->trySolrUrls($method, $urlSuffix, $callback, $cacheable && !$sensitive, $sensitive);
     }
 
     /**
@@ -440,6 +455,7 @@ class Connector implements \Psr\Log\LoggerAwareInterface
      * @param string    $urlSuffix Suffix to append to all URLs tried
      * @param ?callable $callback  Callback to configure client (null for none)
      * @param bool      $cacheable Whether the request is cacheable
+     * @param bool      $sensitive Whether to protect the request data
      *
      * @return string Response body
      *
@@ -450,7 +466,8 @@ class Connector implements \Psr\Log\LoggerAwareInterface
         $method,
         $urlSuffix,
         $callback = null,
-        bool $cacheable = false
+        bool $cacheable = false,
+        bool $sensitive = false
     ) {
         // This exception should never get thrown; it's just a safety in case
         // something unanticipated occurs.
@@ -473,14 +490,14 @@ class Connector implements \Psr\Log\LoggerAwareInterface
                 }
             }
             try {
-                $result = $this->send($client);
+                $result = $this->send($client, $sensitive);
                 if ($cacheKey) {
                     $this->putCachedData($cacheKey, $result);
                 }
                 return $result;
             } catch (\Exception $ex) {
                 if ($this->isRethrowableSolrException($ex)) {
-                    throw $this->forceToBackendException($ex);
+                    throw $sensitive ? new BackendException('Solr search failed.') : $this->forceToBackendException($ex);
                 }
                 $exception = $ex;
             }
@@ -488,7 +505,7 @@ class Connector implements \Psr\Log\LoggerAwareInterface
 
         // If we got this far, everything failed -- throw a BackendException with
         // the most recent exception caught above set as the previous exception.
-        throw $this->forceToBackendException($exception);
+        throw $sensitive ? new BackendException('Solr search failed.') : $this->forceToBackendException($exception);
     }
 
     /**
@@ -506,20 +523,19 @@ class Connector implements \Psr\Log\LoggerAwareInterface
     /**
      * Send request the SOLR and return the response.
      *
-     * @param HttpClient $client Prepared HTTP client
+     * @param HttpClient $client    Prepared HTTP client
+     * @param bool       $sensitive Whether to protect the request data
      *
      * @return string Response body
      *
      * @throws RemoteErrorException  SOLR signaled a server error (HTTP 5xx)
      * @throws RequestErrorException SOLR signaled a client error (HTTP 4xx)
      */
-    protected function send(HttpClient $client)
+    protected function send(HttpClient $client, bool $sensitive = false)
     {
-        $this->debug(
-            sprintf('=> %s %s', $client->getMethod(), $client->getUri())
-        );
-
-        $this->lastUrl = $client->getUri();
+        $uri = $client->getUri();
+        $this->lastUrl = $sensitive ? (clone $uri)->setQuery(null) : $uri;
+        $this->debug(sprintf('=> %s %s', $client->getMethod(), $this->lastUrl));
 
         $time     = microtime(true);
         $response = $client->send();
@@ -529,7 +545,7 @@ class Connector implements \Psr\Log\LoggerAwareInterface
             sprintf(
                 '<= %s %s',
                 $response->getStatusCode(),
-                $response->getReasonPhrase()
+                $sensitive ? '' : $response->getReasonPhrase()
             ),
             ['time' => $time]
         );

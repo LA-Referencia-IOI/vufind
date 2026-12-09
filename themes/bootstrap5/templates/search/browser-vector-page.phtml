@@ -1,0 +1,8 @@
+<?php
+$this->render('search/results-scripts.phtml', ['listViewOption' => 'list']);
+$this->layout()->searchbox = $this->context($this)->renderInContext('search/searchbox.phtml', [
+    'lookfor' => is_string($query) ? $query : '', 'searchClassId' => $searchClassId,
+]);
+?>
+<?= $this->render('search/browser-vector-status.phtml') ?>
+<section data-vector-panel="page" data-model-input="<?= $this->escapeHtmlAttr(is_string($query) ? \VuFind\Service\SemanticSearch\EmbeddingService::normalizeText($query) : '') ?>"></section>

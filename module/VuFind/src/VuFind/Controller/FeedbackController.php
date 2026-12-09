@@ -16,6 +16,8 @@
 
 namespace VuFind\Controller;
 
+use VuFind\Service\SemanticSearch\ProblemReport;
+
 use Laminas\View\Model\ViewModel;
 use Psr\Log\LoggerAwareInterface;
 use VuFind\Db\Entity\UserEntityInterface;
@@ -78,6 +80,23 @@ class FeedbackController extends AbstractBase implements LoggerAwareInterface
         if ($userAgentHeader = $this->getRequest()->getHeader('User-Agent')) {
             $params['userAgent'] = $userAgentHeader->getFieldValue();
         }
+        $reportSession = null;
+        if ($formId === ProblemReport::ID) {
+            if (($this->getConfigArray('embedding')['Embedding']['query_vector_source'] ?? '') !== 'browser_only') {
+                throw new \VuFind\Exception\Forbidden('Browser search reporting is disabled');
+            }
+            $reportSession = new \Laminas\Session\Container('browserVectorReports', $this->getService(\Laminas\Session\SessionManager::class));
+            $post = $this->getRequest()->getPost();
+            $token = $this->getRequest()->isPost()
+                ? $post->get('reportToken') : ProblemReport::issue($reportSession, $prefill, $this->getConfigArray('embedding')['Embedding'] ?? []);
+            $entry = is_string($token) ? ($reportSession->entries[$token] ?? null) : null;
+            if (!$entry || $entry['expires'] < time()) {
+                return $this->getResponse()->setStatusCode(409);
+            }
+            $prefill = ['diagnostic' => $entry['diagnostic']];
+            $post->set('diagnostic', $entry['diagnostic']);
+            $params = [];
+        }
         $form->setFormId($formId, $params, $prefill);
 
         if (!$form->isEnabled()) {
@@ -89,6 +108,12 @@ class FeedbackController extends AbstractBase implements LoggerAwareInterface
         }
 
         $view = $this->createViewModel(compact('form', 'formId', 'user'));
+        if ($reportSession) {
+            $view->reportToken = $token;
+            $form->getInputFilter()->get('message')->getValidatorChain()->attach(
+                new \Laminas\Validator\StringLength(['max' => 2000])
+            );
+        }
         $view->useCaptcha
             = $this->captcha()->active('feedback') && $form->useCaptcha();
 
@@ -96,7 +121,9 @@ class FeedbackController extends AbstractBase implements LoggerAwareInterface
         $form->setData($params->fromPost());
 
         if (!$this->formWasSubmitted(useCaptcha: $view->useCaptcha)) {
-            $form = $this->prefillUserInfo($form, $user);
+            if (!$reportSession) {
+                $this->prefillUserInfo($form, $user);
+            }
             return $view;
         }
 
@@ -115,8 +142,13 @@ class FeedbackController extends AbstractBase implements LoggerAwareInterface
         }
 
         $primaryHandler = $form->getPrimaryHandler();
-        $success = $primaryHandler->handle($form, $params, $user);
+        $success = $primaryHandler->handle($form, $params, $reportSession ? null : $user);
         if ($success) {
+            if ($reportSession) {
+                $entries = $reportSession->entries;
+                unset($entries[$token]);
+                $reportSession->entries = $entries;
+            }
             $view->setVariable('successMessage', $form->getSubmitResponse());
             $view->setTemplate('feedback/response');
         } else {

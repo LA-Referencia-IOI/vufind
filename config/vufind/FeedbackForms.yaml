@@ -261,3 +261,25 @@ forms:
         options:
           - Yes
           - No
+
+  SemanticSearchProblem:
+    title: browser_vector_report
+    response: browser_vector_reported
+    enabled: true
+    primaryHandler: database
+    useCaptcha: true
+    includeSenderFields: false
+    reportReferrer: false
+    reportUserAgent: false
+    prefillFields: [diagnostic]
+    fields:
+      - name: diagnostic
+        type: text
+        label: browser_vector_diagnostic
+        settings:
+          - [readonly, readonly]
+      - name: message
+        type: textarea
+        label: Comments
+        settings:
+          - [maxlength, '2000']

@@ -62,6 +62,14 @@
     <ramBufferSizeMB>100</ramBufferSizeMB>
     <!-- <maxBufferedDocs>1000</maxBufferedDocs> -->
 
+    <!-- Fewer, larger segments: each segment has its own HNSW graph for the
+         dense vector field, so fewer segments means less work per kNN query. -->
+    <mergePolicyFactory class="org.apache.solr.index.TieredMergePolicyFactory">
+      <int name="maxMergeAtOnce">10</int>
+      <int name="segmentsPerTier">5</int>
+      <double name="maxMergedSegmentMB">15000</double>
+    </mergePolicyFactory>
+
 
        <!-- Commit Deletion Policy
 

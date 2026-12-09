@@ -6,7 +6,6 @@ use Psr\Container\ContainerInterface;
 use VuFind\Config\ConfigManagerInterface;
 use VuFindSearch\Backend\HybridSearch\Backend;
 use VuFindSearch\Backend\Solr\Connector;
-use VuFind\Service\SemanticSearch\EmbeddingService;
 
 /**
  * Factory for the Hybrid SOLR backend.
@@ -64,11 +63,9 @@ class HybridSearchBackendFactory extends AbstractSolrBackendFactory
         $topK = $embeddingConfig->topK ?? 10;
         $vectorMultivalued = $this->getEmbeddingBool($embeddingConfig, 'vector_multivalued', false);
 
-        $embeddingService = $this->getService(EmbeddingService::class);
-
         $backend = new Backend(
             $connector,
-            $embeddingService,
+            $this->getQueryVectorProvider($embeddingConfig),
             $vectorField,
             $minScore,
             $rrfK,
@@ -77,6 +74,9 @@ class HybridSearchBackendFactory extends AbstractSolrBackendFactory
             $this->getEmbeddingBool($embeddingConfig, 'highlight_enabled', true),
             $embeddingConfig->query_parser ?? 'knn',
             $embeddingConfig->min_traverse ?? null,
+            $this->getEmbeddingBool($embeddingConfig, 'early_termination', true),
+            isset($embeddingConfig->ef_search_scale_factor)
+                ? (float)$embeddingConfig->ef_search_scale_factor : null
         );
 
         $pageSize = $this->getIndexConfig('record_batch_size', 100);

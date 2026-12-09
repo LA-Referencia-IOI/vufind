@@ -8,7 +8,9 @@ use VuFindSearch\Backend\Solr\Connector;
 use VuFindSearch\ParamBag;
 use VuFindSearch\Query\AbstractQuery;
 use VuFindSearch\Query\Query;
+use VuFind\Service\SemanticSearch\BrowserQueryVector;
 use VuFind\Service\SemanticSearch\EmbeddingService;
+use VuFind\Service\SemanticSearch\QueryVectorProviderInterface;
 
 use function sprintf;
 
@@ -24,7 +26,7 @@ class Backend extends SolrBackend
     /**
      * Embedding Service.
      *
-     * @var EmbeddingService
+     * @var QueryVectorProviderInterface
      */
     protected $embeddingService;
 
@@ -70,7 +72,7 @@ class Backend extends SolrBackend
      * Constructor.
      *
      * @param Connector        $connector        SOLR connector
-     * @param EmbeddingService $embeddingService Embedding Service
+     * @param QueryVectorProviderInterface $embeddingService Embedding Service
      * @param string           $vectorField      Vector field name
      * @param float            $minScore         Minimum score
      * @param int              $topK             Top K results
@@ -78,17 +80,21 @@ class Backend extends SolrBackend
      * @param bool             $vectorMultivalued Whether vector field is multivalued
      * @param bool             $highlightEnabled Whether highlighting is enabled
      * @param ?float           $minTraverse      Minimum similarity for graph traversal
+     * @param bool             $earlyTermination Enable knn earlyTermination
+     * @param ?float           $efSearchScaleFactor knn efSearchScaleFactor
      */
     public function __construct(
         Connector $connector,
-        EmbeddingService $embeddingService,
+        QueryVectorProviderInterface $embeddingService,
         $vectorField,
         $minScore,
         $topK = 10,
         $queryParser = 'knn',
         $vectorMultivalued = true,
         $highlightEnabled = true,
-        protected ?float $minTraverse = null
+        protected ?float $minTraverse = null,
+        protected bool $earlyTermination = true,
+        protected ?float $efSearchScaleFactor = null
     ) {
         parent::__construct($connector);
         $this->embeddingService = $embeddingService;
@@ -135,7 +141,11 @@ class Backend extends SolrBackend
             $lookFor = $query->getString();
         }
 
-        if (empty($lookFor)) {
+        if (EmbeddingService::normalizeText($lookFor) === '') {
+            if ($query instanceof Query && $lookFor !== '') {
+                $query = clone $query;
+                $query->setString('');
+            }
             return parent::rawJsonSearch($query, $offset, $limit, $params);
         }
 
@@ -176,7 +186,7 @@ class Backend extends SolrBackend
         }
 
         $startTime = microtime(true);
-        $response = $this->connector->search($params);
+        $response = $this->connector->search($params, sensitive: $this->embeddingService instanceof BrowserQueryVector);
 
         $this->log('debug', sprintf('SemanticSearch: Solr search time: %.4f seconds', microtime(true) - $startTime));
 
@@ -203,11 +213,16 @@ class Backend extends SolrBackend
                 $vectorString
             );
         } else {
+            $earlyTermination = $this->earlyTermination ? ' earlyTermination=true' : '';
+            if ($this->efSearchScaleFactor !== null) {
+                $earlyTermination .= sprintf(' efSearchScaleFactor=%s', $this->efSearchScaleFactor);
+            }
             $childrenOf = $this->vectorMultivalued ? ' childrenOf=$allParents' : '';
             $vectorQuery = sprintf(
-                '{!knn f=%s topK=%d%s}%s',
+                '{!knn f=%s topK=%d%s%s}%s',
                 $this->vectorField,
                 $this->topK,
+                $earlyTermination,
                 $childrenOf,
                 $vectorString
             );

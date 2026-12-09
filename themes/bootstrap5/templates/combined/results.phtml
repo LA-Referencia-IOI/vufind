@@ -44,6 +44,10 @@
   $this->assetManager()->appendStyleLink('combined-search.css');
 ?>
 <?=$this->flashmessages()?>
+<?php if (!($this->browserVectorBrowse ?? false)
+    && ($this->config()->get('embedding')->Embedding->query_vector_source ?? 'server') === 'browser_only'): ?>
+  <?= $this->render('search/browser-vector-status.phtml') ?>
+<?php endif; ?>
 <h1 class="visually-hidden"><?=$this->escapeHtml($headTitle)?></h1>
 <?php $recs = $combinedResults->getRecommendations('top'); ?>
 <?php if (!empty($recs)): ?>

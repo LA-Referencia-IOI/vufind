@@ -49,7 +49,7 @@ namespace VuFindTest\Backend\SemanticSearch {
                             && $params->get('rows') === [10]
                             && $params->get('start') === [5]
                             && !empty($q[0])
-                            && str_contains($q[0], '{!knn f=my_vector topK=10}')
+                            && str_contains($q[0], '{!knn f=my_vector topK=10 earlyTermination=true}')
                             && !empty($params->get('fl'))
                             && str_contains(implode(',', $params->get('fl')), 'score')
                             && null === $params->get('qf')

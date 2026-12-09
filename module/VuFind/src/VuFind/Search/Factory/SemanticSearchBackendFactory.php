@@ -33,7 +33,6 @@ use Psr\Container\ContainerInterface;
 use VuFind\Config\ConfigManagerInterface;
 use VuFindSearch\Backend\SemanticSearch\Backend;
 use VuFindSearch\Backend\Solr\Connector;
-use VuFind\Service\SemanticSearch\EmbeddingService;
 
 /**
  * Factory for the semantic SOLR backend.
@@ -93,17 +92,19 @@ class SemanticSearchBackendFactory extends AbstractSolrBackendFactory
         $queryParser = $embeddingConfig->query_parser ?? 'knn';
         $vectorMultivalued = $this->getEmbeddingBool($embeddingConfig, 'vector_multivalued', true);
 
-        $embeddingService = $this->getService(EmbeddingService::class);
         $backend = new Backend(
             $connector,
-            $embeddingService,
+            $this->getQueryVectorProvider($embeddingConfig),
             $vectorField,
             $minScore,
             $topK,
             $queryParser,
             $vectorMultivalued,
             $this->getEmbeddingBool($embeddingConfig, 'highlight_enabled', true),
-            $embeddingConfig->min_traverse ?? null
+            $embeddingConfig->min_traverse ?? null,
+            $this->getEmbeddingBool($embeddingConfig, 'early_termination', true),
+            isset($embeddingConfig->ef_search_scale_factor)
+                ? (float)$embeddingConfig->ef_search_scale_factor : null
         );
 
         $pageSize = $this->getIndexConfig('record_batch_size', 100);

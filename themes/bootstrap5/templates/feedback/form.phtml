@@ -22,6 +22,9 @@
   <?=$this->flashmessages()?>
 
   <?= $this->form()->openTag($form); ?>
+  <?php if (isset($this->reportToken)): ?>
+    <input type="hidden" name="reportToken" value="<?= $this->escapeHtmlAttr($this->reportToken) ?>">
+  <?php endif; ?>
   <?php if ($helpPre): ?>
   <div class="form-group">
     <div class="form-info pre">

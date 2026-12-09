@@ -207,6 +207,40 @@ class ConnectorTest extends TestCase
     }
 
     /**
+     * Sensitive search parameters go in the POST body and bypass logging and caching.
+     *
+     * @return void
+     */
+    public function testSensitiveSearchProtectsTheVector(): void
+    {
+        $client = new HttpClient();
+        $adapter = new TestAdapter();
+        $adapter->setResponse($this->getFixture('solr/response/single-record', 'VuFindSearch'));
+        $client->setAdapter($adapter);
+        $connector = $this->createConnector(client: $client);
+        $cache = $this->createMock(\Laminas\Cache\Storage\StorageInterface::class);
+        $cache->expects($this->never())->method('getItem');
+        $cache->expects($this->never())->method('setItem');
+        $connector->setCache($cache);
+        $logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+        $logger->expects($this->atLeastOnce())->method('log')->willReturnCallback(
+            function ($level, $message, $context): void {
+                $this->assertStringNotContainsString('0.123456789', $message . json_encode($context));
+            }
+        );
+        $connector->setLogger($logger);
+
+        $connector->search(new \VuFindSearch\ParamBag(['q' => '[0.123456789]']), sensitive: true);
+
+        $this->assertSame('POST', $client->getMethod());
+        parse_str($client->getRequest()->getContent(), $body);
+        $this->assertSame('[0.123456789]', $body['q']);
+        $this->assertSame('', $body['logParamsList']);
+        $this->assertSame('none', $body['echoParams']);
+        $this->assertStringNotContainsString('0.123456789', (string)$client->getUri());
+    }
+
+    /**
      * Test simple getters.
      *
      * @return void
