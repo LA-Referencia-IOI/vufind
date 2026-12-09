@@ -63,6 +63,10 @@ class EmbeddingServiceFactory implements FactoryInterface
         $config = $container->get(ConfigManagerInterface::class)->getConfigObject('embedding');
         $embeddingConfig = $config->Embedding ?? new \VuFind\Config\Config();
 
+        if (($embeddingConfig->query_vector_source ?? 'server') !== 'server') {
+            throw new \LogicException('HTTP embeddings are disabled for this site');
+        }
+
         $embeddingUrl = $embeddingConfig->embedding_api_url ?? null;
         $model = $embeddingConfig->model ?? null;
         $dimension = $embeddingConfig->dimension ?? 1024;

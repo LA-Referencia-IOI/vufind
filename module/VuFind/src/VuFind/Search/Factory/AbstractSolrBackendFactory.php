@@ -42,6 +42,9 @@ use VuFind\Search\Solr\InjectConditionalFilterListener;
 use VuFind\Search\Solr\InjectHighlightingListener;
 use VuFind\Search\Solr\InjectSpellingListener;
 use VuFind\Search\Solr\MultiIndexListener;
+use VuFind\Service\SemanticSearch\BrowserQueryVector;
+use VuFind\Service\SemanticSearch\EmbeddingService;
+use VuFind\Service\SemanticSearch\QueryVectorProviderInterface;
 use VuFindSearch\Backend\BackendInterface;
 use VuFindSearch\Backend\Solr\Backend;
 use VuFindSearch\Backend\Solr\Connector;
@@ -295,6 +298,19 @@ abstract class AbstractSolrBackendFactory extends AbstractBackendFactory
     {
         $embeddingConfig = $this->configManager->getConfigObject('embedding')->Embedding;
         return $embeddingConfig ?? new Config();
+    }
+
+    protected function getQueryVectorProvider(Config $config): QueryVectorProviderInterface
+    {
+        $source = $config->query_vector_source ?? 'server';
+        if ($source === 'server') {
+            return $this->getService(EmbeddingService::class);
+        }
+        if ($source !== 'browser_only' || (int)($config->dimension ?? 0) !== 512
+        ) {
+            throw new \InvalidArgumentException('Incompatible query vector configuration');
+        }
+        return $this->getService(BrowserQueryVector::class);
     }
 
     /**

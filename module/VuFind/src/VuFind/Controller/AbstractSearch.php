@@ -349,6 +349,18 @@ class AbstractSearch extends AbstractBase
     }
 
     /**
+     * Allow search controllers to adapt a results redirect for their response format.
+     *
+     * @param HttpResponse $response Search navigation response
+     *
+     * @return HttpResponse
+     */
+    protected function prepareSearchNavigation(HttpResponse $response): HttpResponse
+    {
+        return $response;
+    }
+
+    /**
      * Perform a search and send results to a results view.
      *
      * @param callable $setupCallback Optional setup callback that overrides the
@@ -386,7 +398,7 @@ class AbstractSearch extends AbstractBase
                 $lastView
             );
         } catch (\VuFindSearch\Backend\Exception\DeepPagingException $e) {
-            return $this->redirectToLegalSearchPage($request, $e->getLegalPage());
+            return $this->prepareSearchNavigation($this->redirectToLegalSearchPage($request, $e->getLegalPage()));
         }
         $view->params = $params = $results->getParams();
 
@@ -398,11 +410,11 @@ class AbstractSearch extends AbstractBase
         if ($totalResults > 0 && $page > $lastPage) {
             $queryParams = $request;
             $queryParams['page'] = $lastPage;
-            return $this->redirect()->toRoute(
+            return $this->prepareSearchNavigation($this->redirect()->toRoute(
                 $params->getOptions()->getSearchAction(),
                 [],
                 ['query' => $queryParams]
-            );
+            ));
         }
 
         // If we received an EmptySet back, that indicates that the real search
@@ -414,7 +426,7 @@ class AbstractSearch extends AbstractBase
         } else {
             // If a "jumpto" parameter is set, deal with that now:
             if ($jump = $this->processJumpTo($results)) {
-                return $jump;
+                return $this->prepareSearchNavigation($jump);
             }
 
             // Remember the current URL as the last search.
@@ -427,7 +439,7 @@ class AbstractSearch extends AbstractBase
 
             // Jump to only result, if configured:
             if ($jump = $this->processJumpToOnlyResult($results)) {
-                return $jump;
+                return $this->prepareSearchNavigation($jump);
             }
 
             // Set up results scroller:

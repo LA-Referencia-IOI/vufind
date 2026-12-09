@@ -54,6 +54,7 @@ class CombinedController extends AbstractSearch implements \Psr\Log\LoggerAwareI
 {
     use \VuFind\Log\LoggerAwareTrait;
     use AjaxResponseTrait;
+    use BrowserVectorSearchTrait;
 
     /**
      * Constructor.
@@ -87,6 +88,15 @@ class CombinedController extends AbstractSearch implements \Psr\Log\LoggerAwareI
      */
     public function resultAction()
     {
+        $section = explode(':', (string)$this->params()->fromQuery('id'))[0];
+        if (in_array($section, ['SemanticSearch', 'HybridSearch'], true) && $this->browserVectorOnly()) {
+            return $this->browserVectorSearch(fn () => $this->renderCombinedResult(), true);
+        }
+        return $this->renderCombinedResult();
+    }
+
+    protected function renderCombinedResult()
+    {
         $this->disableSessionWrites();  // avoid session write timing bug
 
         // Turn off search memory -- not relevant in this context:
@@ -107,12 +117,21 @@ class CombinedController extends AbstractSearch implements \Psr\Log\LoggerAwareI
         [$controller, $action]
             = explode('-', $currentOptions->getSearchAction());
         $settings = $tabConfig[$sectionId];
+        if (isset($settings['permission']) && !$this->permission()->isAuthorized($settings['permission'])) {
+            throw new \VuFind\Exception\Forbidden('Access to this section is restricted');
+        }
+        if ($this->browserVectorOnly() && in_array($searchClassId, ['SemanticSearch', 'HybridSearch'], true)) {
+            $settings['filter'] = array_merge((array)($settings['filter'] ?? []), (array)$this->params()->fromQuery('filter', []));
+        }
 
         $this->adjustQueryForSettings(
             $settings,
             $currentOptions->getHandlerForLabel($this->params()->fromQuery('type'))
         );
         $settings['view'] = $this->forwardTo($controller, $action);
+        if ($settings['view'] instanceof \Laminas\Http\Response) {
+            return $settings['view'];
+        }
 
         // Should we suppress content due to emptiness?
         if (
@@ -167,8 +186,16 @@ class CombinedController extends AbstractSearch implements \Psr\Log\LoggerAwareI
         $combinedOptions = $optionsManager->get('combined');
         // Save the initial type value, since it may get manipulated below:
         $initialType = $this->params()->fromQuery('type');
+        $browserOnly = $this->browserVectorOnly();
+        $browserVectorBrowse = $browserOnly && $this->isBrowserVectorBrowse();
         foreach ($combinedOptions->getTabConfig() as $current => $settings) {
             [$searchClassId] = explode(':', $current);
+            if ($browserOnly) {
+                $settings['filter'] = array_merge((array)($settings['filter'] ?? []), (array)($request['filter'] ?? []));
+                if (in_array($searchClassId, ['SemanticSearch', 'HybridSearch'], true)) {
+                    $settings['ajax'] = !$browserVectorBrowse;
+                }
+            }
             try {
                 $currentOptions = $optionsManager->get($searchClassId);
             } catch (\Exception $e) {
@@ -254,6 +281,7 @@ class CombinedController extends AbstractSearch implements \Psr\Log\LoggerAwareI
             [
                 'columns' => $columns,
                 'combinedResults' => $combinedResults,
+                'browserVectorBrowse' => $browserVectorBrowse,
                 'config' => $config,
                 'params' => $results->getParams(),
                 'placement' => $placement,

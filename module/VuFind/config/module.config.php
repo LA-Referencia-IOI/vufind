@@ -442,6 +442,7 @@ $config = [
         'factories' => [
             'League\CommonMark\MarkdownConverter' => 'VuFind\Service\MarkdownFactory',
             'VuFind\Account\UserAccountService' => 'VuFind\Account\UserAccountServiceFactory',
+            \VuFind\Service\SemanticSearch\BrowserQueryVector::class => \VuFind\Service\SemanticSearch\BrowserQueryVectorFactory::class,
             'VuFind\Service\SemanticSearch\EmbeddingService' => 'VuFind\Service\SemanticSearch\EmbeddingServiceFactory',
             'VuFind\AjaxHandler\PluginManager' => 'VuFind\ServiceManager\AbstractPluginManagerFactory',
             'VuFind\DeveloperSettings\DeveloperSettingsService' => 'VuFind\DeveloperSettings\DeveloperSettingsServiceFactory',

@@ -735,10 +735,10 @@ class Form extends \Laminas\Form\Form implements
         }
 
         // Add sender fields if they were not merged in the loop above:
-        if ($senderName) {
+        if ($senderName && ($formConfig['includeSenderFields'] ?? true)) {
             $elements[] = $senderName;
         }
-        if ($senderEmail) {
+        if ($senderEmail && ($formConfig['includeSenderFields'] ?? true)) {
             $elements[] = $senderEmail;
         }
 
@@ -871,6 +871,7 @@ class Form extends \Laminas\Form\Form implements
             'response',
             'senderEmailRequired',
             'senderInfoRequired',
+            'includeSenderFields',
             'senderNameRequired',
             'submit',
             'title',

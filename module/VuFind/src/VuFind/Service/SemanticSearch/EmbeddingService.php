@@ -41,7 +41,7 @@ use Laminas\Http\Client as HttpClient;
  * @license  http://opensource.org/licenses/gpl-2.0.php GNU General Public License
  * @link     https://vufind.org/wiki/development Wiki
  */
-class EmbeddingService implements LoggerAwareInterface
+class EmbeddingService implements LoggerAwareInterface, QueryVectorProviderInterface
 {
     use \VuFind\Log\LoggerAwareTrait;
 
@@ -148,7 +148,7 @@ class EmbeddingService implements LoggerAwareInterface
     {
         $startTime = microtime(true);
         try {
-            $normalizedText = $this->normalizeText($text);
+            $normalizedText = self::normalizeText($text);
             $this->httpClient->setUri($this->embeddingUrl);
             $this->httpClient->setMethod('POST');
             $payload = [
@@ -204,7 +204,7 @@ class EmbeddingService implements LoggerAwareInterface
      *
      * @return string
      */
-    private function normalizeText(string $input): string
+    public static function normalizeText(string $input): string
     {
         if ('' === trim($input)) {
             return '';

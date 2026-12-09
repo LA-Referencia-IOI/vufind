@@ -1,0 +1,29 @@
+<?php
+$keys = ['loading', 'cache', 'infer', 'download', 'prepare', 'search', 'ready', 'reused', 'transfer', 'missing', 'unsupported', 'timeout', 'memory', 'network', 'access', 'unavailable', 'invalid', 'stopped', 'interrupted', 'retry', 'report', 'stop'];
+$messages = [];
+foreach ($keys as $key) {
+    $messages[$key] = $this->translate('browser_vector_' . $key);
+}
+$browserModel = \VuFind\Service\SemanticSearch\BrowserQueryVector::configuration($this->config()->get('embedding')->Embedding->toArray());
+$report = $this->url('feedback-form', ['id' => 'SemanticSearchProblem']);
+?>
+<section class="border rounded p-3 mb-3" aria-labelledby="local-model-heading" data-vector-status data-report="<?= $this->escapeHtmlAttr($report) ?>"
+     data-model-config="<?= $this->escapeHtmlAttr(json_encode($browserModel, JSON_THROW_ON_ERROR)) ?>"
+     data-messages="<?= $this->escapeHtmlAttr(json_encode($messages, JSON_THROW_ON_ERROR)) ?>">
+  <h2 id="local-model-heading" class="h6 mb-1"><?= $this->transEsc('browser_vector_heading') ?></h2>
+  <p class="mb-2"><?= $this->transEsc('browser_vector_explanation') ?></p>
+  <p class="mb-0" role="status" aria-atomic="true"></p>
+  <div data-meter hidden>
+    <progress class="w-100" aria-labelledby="local-model-heading" aria-describedby="local-model-progress"></progress>
+    <small id="local-model-progress"></small>
+  </div>
+  <button type="button" class="btn btn-link" data-stop hidden><?= $this->transEsc('browser_vector_stop') ?></button>
+  <button type="button" class="btn btn-link" data-retry hidden><?= $this->transEsc('browser_vector_retry') ?></button>
+  <a data-report-link hidden rel="noreferrer" href="<?= $this->escapeHtmlAttr($report) ?>"><?= $this->transEsc('browser_vector_report') ?></a>
+  <noscript>
+    <?= $this->transEsc('browser_vector_unsupported') ?>
+    <a rel="noreferrer" href="<?= $this->escapeHtmlAttr($report) ?>"><?= $this->transEsc('browser_vector_report') ?></a>
+    <a href="<?= $this->escapeHtmlAttr($this->url('search-results')) ?>"><?= $this->transEsc('Search') ?></a>
+  </noscript>
+</section>
+<script nonce="<?= $this->escapeHtmlAttr($this->csp()->getNonce()) ?>" type="module" src="<?= $this->escapeHtmlAttr($this->url('home') . 'browser-embeddings/search.js?v=4') ?>"></script>

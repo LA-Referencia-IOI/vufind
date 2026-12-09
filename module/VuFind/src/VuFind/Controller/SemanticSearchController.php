@@ -42,6 +42,15 @@ use Laminas\ServiceManager\ServiceLocatorInterface;
  */
 class SemanticSearchController extends AbstractSearch
 {
+    use BrowserVectorSearchTrait;
+
+    public function resultsAction()
+    {
+        return $this->browserVectorOnly()
+            ? $this->browserVectorSearch(fn () => parent::resultsAction())
+            : parent::resultsAction();
+    }
+
     /**
      * Constructor
      *
