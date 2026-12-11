@@ -97,7 +97,7 @@ wasm.numThreads = 1;
 let encoder;
 let tokenizer;
 
-self.onmessage = async ({ data: { id, query, backend, precision, model, revision, modelId } }) => {
+self.onmessage = async ({ data: { id, query, backend, precision, model, revision, modelId, queryPrefix = '' } }) => {
   const progress = (stage, extra = {}) => self.postMessage({ id, type: 'progress', stage, ...extra });
   try {
     if (!model || !modelId || !/^[a-f0-9]{40}$/.test(revision)) throw new Error('Invalid model configuration');
@@ -142,7 +142,7 @@ self.onmessage = async ({ data: { id, query, backend, precision, model, revision
     }
     const ready = performance.now();
     progress('infer');
-    const inputs = await tokenizer('task: search result | query: ' + query);
+    const inputs = await tokenizer(queryPrefix + query);
     if (inputs.input_ids.dims[1] > 512) {
       self.postMessage({ id, type: 'error', inputError: true, message: 'La consulta supera los 512 tokens del piloto.' });
       return;

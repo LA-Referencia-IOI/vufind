@@ -5,6 +5,7 @@ foreach ($keys as $key) {
     $messages[$key] = $this->translate('browser_vector_' . $key);
 }
 $browserModel = \VuFind\Service\SemanticSearch\BrowserQueryVector::configuration($this->config()->get('embedding')->Embedding->toArray());
+$browserModel['queryPrefix'] = (string)($this->config()->get('embedding')->Embedding->query_prefix ?? '');
 $report = $this->url('feedback-form', ['id' => 'SemanticSearchProblem']);
 ?>
 <section class="border rounded p-3 my-3" aria-labelledby="local-model-heading" data-vector-status data-report="<?= $this->escapeHtmlAttr($report) ?>"
@@ -26,4 +27,4 @@ $report = $this->url('feedback-form', ['id' => 'SemanticSearchProblem']);
     <a href="<?= $this->escapeHtmlAttr($this->url('search-results')) ?>"><?= $this->transEsc('Search') ?></a>
   </noscript>
 </section>
-<script nonce="<?= $this->escapeHtmlAttr($this->csp()->getNonce()) ?>" type="module" src="<?= $this->escapeHtmlAttr($this->url('home') . 'browser-embeddings/search.js?v=4') ?>"></script>
+<script nonce="<?= $this->escapeHtmlAttr($this->csp()->getNonce()) ?>" type="module" src="<?= $this->escapeHtmlAttr($this->url('home') . 'browser-embeddings/search.js?v=5') ?>"></script>
