@@ -15,8 +15,9 @@ function preferredBackend() {
 }
 
 export function createEmbedder({ device = 'auto', precision = 'q4',
-  model, revision, modelId } = {}) {
+  model, revision, modelId, queryPrefix = '' } = {}) {
   if (!model || !revision || !modelId) throw new Error('Browser model configuration is required');
+  if (typeof queryPrefix !== 'string') throw new Error('Invalid query prefix');
   if (!['auto', 'wasm', 'webgpu'].includes(device)) throw new Error('Motor desconocido');
   if (!['q4', 'q8'].includes(precision)) throw new Error('Precisión desconocida');
   let worker;
@@ -34,7 +35,7 @@ export function createEmbedder({ device = 'auto', precision = 'q4',
 
   function run(query, notify, backend) {
     return new Promise((resolve, reject) => {
-      worker ??= new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
+      worker ??= new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' });
       const id = ++nextId;
       let alarm;
       let stage = 'start';
@@ -66,7 +67,7 @@ export function createEmbedder({ device = 'auto', precision = 'q4',
         }));
       };
       arm();
-      try { worker.postMessage({ id, query, backend, precision, model, revision, modelId }); }
+      try { worker.postMessage({ id, query, backend, precision, model, revision, modelId, queryPrefix }); }
       catch (error) { finish(reject, error); }
     });
   }
@@ -121,14 +122,14 @@ export function createEmbedder({ device = 'auto', precision = 'q4',
   return { embed, cancel, async dispose() { await queue; stop(); } };
 }
 
-export function embedQuery(text, { device = 'auto', precision = 'q4', onProgress, model, revision, modelId } = {}) {
-  const key = JSON.stringify([device, precision, model, revision, modelId]);
-  if (!clients.has(key)) clients.set(key, createEmbedder({ device, precision, model, revision, modelId }));
+export function embedQuery(text, { device = 'auto', precision = 'q4', onProgress, model, revision, modelId, queryPrefix = '' } = {}) {
+  const key = JSON.stringify([device, precision, model, revision, modelId, queryPrefix]);
+  if (!clients.has(key)) clients.set(key, createEmbedder({ device, precision, model, revision, modelId, queryPrefix }));
   return clients.get(key).embed(text, { onProgress });
 }
 
-export async function releaseEmbedder(device = 'auto', precision = 'q4', { model, revision, modelId } = {}) {
-  const key = JSON.stringify([device, precision, model, revision, modelId]);
+export async function releaseEmbedder(device = 'auto', precision = 'q4', { model, revision, modelId, queryPrefix = '' } = {}) {
+  const key = JSON.stringify([device, precision, model, revision, modelId, queryPrefix]);
   const client = clients.get(key);
   clients.delete(key);
   await client?.dispose();

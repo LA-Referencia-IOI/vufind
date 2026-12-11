@@ -10,7 +10,7 @@ const formatMB = new Intl.NumberFormat(document.documentElement.lang || undefine
 const retry = status.querySelector('[data-retry]');
 const stop = status.querySelector('[data-stop]');
 const report = status.querySelector('[data-report-link]');
-const { model, revision, modelId } = JSON.parse(status.dataset.modelConfig);
+const { model, revision, modelId, queryPrefix = '' } = JSON.parse(status.dataset.modelConfig);
 const cacheKey = 'vufind:browser-vector:last';
 const pendingKey = 'vufind:browser-vector:pending';
 const completed = new Set();
@@ -48,7 +48,7 @@ function showStage(name, event = {}) {
 }
 
 async function payload(query) {
-  const identity = JSON.stringify([model, revision, modelId, 'q8', 'retrieval-query', 512, 1, query]);
+  const identity = JSON.stringify([model, revision, modelId, queryPrefix, 'q8', 'retrieval-query', 512, 1, query]);
   let vector;
   try {
     const saved = JSON.parse(sessionStorage.getItem(cacheKey));
@@ -58,8 +58,8 @@ async function payload(query) {
     showStage('loading');
     try { sessionStorage.setItem(pendingKey, JSON.stringify({ query, time: Date.now() })); } catch {}
     try {
-      const { createEmbedder } = await import('./client.js?v=5');
-      client ??= createEmbedder({ device: 'auto', precision: 'q8', model, revision, modelId });
+      const { createEmbedder } = await import('./client.js?v=6');
+      client ??= createEmbedder({ device: 'auto', precision: 'q8', model, revision, modelId, queryPrefix });
       stop.hidden = false;
       const result = await client.embed(query, { onProgress(event) {
         backend = event.backend || backend;
