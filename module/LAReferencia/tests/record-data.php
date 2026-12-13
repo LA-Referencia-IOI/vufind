@@ -44,6 +44,13 @@ namespace {
     checkSame($values['area']['scores']['adv'], 0.0);
     checkSame($values['license_l1'], ['CC_BY']);
     checkSame((new Driver(['enr_ford_area_str_mv' => ['1']]))->getLrEnrichments(), []);
+    $multi = new Driver([
+        'description' => ["Submitted by repository\n\nLong abstract\n\nShort", 'Short'],
+        'summary' => ['Ignored fallback'],
+    ]);
+    checkSame($multi->getLrBibliography()['summary'], "Long abstract\n\nShort");
+    $fallback = new Driver(['description' => ['Tribunal: committee'], 'summary' => ['Fallback']]);
+    checkSame($fallback->getLrBibliography()['summary'], 'Fallback');
     $limits = Driver::lrThresholds(0.9, 0.1);
     checkSame($limits, [0.3, 0.6]);
     checkSame(Driver::lrLevel(0.3, $limits), 'medium');

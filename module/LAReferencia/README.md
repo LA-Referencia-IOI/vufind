@@ -8,7 +8,7 @@ The change is confined to `module/LAReferencia/src/LAReferencia/RecordDriver/LAR
 
 | Entry point | Responsibility |
 |---|---|
-| `getLrBibliography()` | Collect and deduplicate bibliographic values, authors, identifiers, links, subjects and the first usable summary. Common deposit and committee prefixes are skipped heuristically. |
+| `getLrBibliography()` | Collect and deduplicate bibliographic values, authors, identifiers, links, subjects and all usable description paragraphs. Common deposit and committee prefixes are skipped heuristically. |
 | `getLrEnrichments($publishField)` | Separate the independent area and field predictions from license and jurisdiction values. Only expose the field when enabled. |
 | `lrThresholds($medium, $high)` | Validate the two cutoffs as a pair and supply defaults when invalid. |
 | `lrLevel($score, $thresholds)` | Return high, medium, low or no indicator. Zero is a valid score. |
@@ -64,3 +64,9 @@ php module/LAReferencia/tests/record-data.php
 ```
 
 Integrate this driver first. Existing templates can continue using their current methods. Pin the reviewed application and theme revisions together in the Buscador build. Check the fallback for records without predictions and the original sidebar. If rolling back, restore the previous theme and effective configuration before removing the new driver helpers.
+
+## Multiple descriptions
+
+Deploy the updated harvester crosswalk in `config/mdfcrosswalks/xoai2vufind5.xsl` and reindex existing records from XOAI to recover descriptions previously omitted. The LR profile inherits this change. Solr still stores one `description` string. The crosswalk removes empty and duplicate values, provenance and common deposit notes, then joins descriptions longest first with one blank line between them. Length does not imply language preference.
+
+The driver preserves paragraph order and falls back to `summary` only if no usable description remains. The theme preserves line breaks in the record, Description tab and bibliographic results. To verify, expand a bilingual abstract with a longer second source value and check that it appears first, followed by a blank line and the shorter text.

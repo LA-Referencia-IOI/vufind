@@ -48,11 +48,20 @@ class LAReferenciaSolrDefault extends VuFindSolrDefault
             'ids' => [],
             'summary' => '',
         ];
-        foreach ($this->getFieldValues(['description', 'summary']) as $text) {
-            $text = trim(strip_tags($text));
-            // Some repositories use description for deposit notes and thesis committees.
-            if ($text !== '' && !preg_match('/^(Submitted by|Made available in DSpace|Approved for|Tribunal\s*:|No\. of bitstreams)/iu', $text)) {
-                $data['summary'] = $text;
+        // A single Solr description may contain multiple abstracts separated by blank lines.
+        // Fall back to summary only when no usable description remains.
+        foreach (['description', 'summary'] as $field) {
+            $paragraphs = [];
+            foreach ($values($field) as $value) {
+                foreach (preg_split('/(?:\R\h*){2,}/u', strip_tags($value)) ?: [] as $part) {
+                    $text = trim($part);
+                    if ($text !== '' && !preg_match('/^(Submitted by|Made available in DSpace|Approved for|Tribunal\s*:|No\. of bitstreams)/iu', $text)) {
+                        $paragraphs[] = $text;
+                    }
+                }
+            }
+            if ($paragraphs) {
+                $data['summary'] = implode("\n\n", array_unique($paragraphs));
                 break;
             }
         }
