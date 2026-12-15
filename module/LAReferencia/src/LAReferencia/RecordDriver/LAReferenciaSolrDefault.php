@@ -111,7 +111,7 @@ class LAReferenciaSolrDefault extends VuFindSolrDefault
                 }
             }
         }
-        foreach (['license_l1', 'license_l2', 'jurisdiction', 'copyright'] as $key) {
+        foreach (['license_l1', 'license_l2', 'rights_statement', 'rights_statement_l2', 'jurisdiction', 'copyright'] as $key) {
             $values = $this->getFieldValues(['enr_' . $key . '_str_mv']);
             if ($values) {
                 $data[$key] = array_unique($values);
