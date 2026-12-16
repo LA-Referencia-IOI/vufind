@@ -34,7 +34,6 @@ class BulkExportController extends \VuFind\Controller\AbstractBase
 
         // Get the query options
         $exportConfig = $this->getConf($this->bulkExportConf);
-        $useForeignAbstract = $exportConfig->Query->showForeignAbstractOption;
         $showOptionalFields = $exportConfig->Query->showOptionalFields;
         $defaultFields = $exportConfig->Query->defaultFields;
         $selectFields = $exportConfig->Query->selectFields;
@@ -48,8 +47,8 @@ class BulkExportController extends \VuFind\Controller\AbstractBase
         return $this->createViewModel([
             'form' => $form,
             'total' => $totalRecords,
+            'maxRows' => (int) $exportConfig->Query->rows,
             'type' => $type,
-            'foreignAbstract' => $useForeignAbstract,
             'optionalFields' => $showOptionalFields,
             'defFields' => $defaultFields,
             'selFields' => $selectFields,
@@ -66,6 +65,10 @@ class BulkExportController extends \VuFind\Controller\AbstractBase
 
         $exportConfig = $this->getConf($this->bulkExportConf);
         $totalRecords = (int) $this->params()->fromQuery('total');
+        if ($totalRecords > (int) $exportConfig->Query->rows) {
+            $this->getResponse()->setStatusCode(400);
+            return $this->getResponse();
+        }
         $emailRequired =
             $totalRecords > (int) $exportConfig->Query->maxDownload;
 
@@ -97,31 +100,9 @@ class BulkExportController extends \VuFind\Controller\AbstractBase
                 }
             }
 
-            // Include abstract fields
-            $useForeignAbstract =
-                $exportConfig->Query->showForeignAbstractOption;
-            $primaryAbstract = $form->get('primaryAbstract')->getValue();
-            $hasAbstract = 'false';
-
-            if ($primaryAbstract == 'yes') {
-                array_push(
-                    $fullFieldList,
-                    $exportConfig->Query->primaryLangAbstract,
-                );
-                $hasAbstract = 'true';
-            }
-
-            if ($useForeignAbstract) {
-                $foreignAbstract = $form->get('foreignAbstract')->getValue();
-
-                if ($foreignAbstract == 'yes') {
-                    array_push(
-                        $fullFieldList,
-                        $exportConfig->Query->foreignLangAbstract,
-                    );
-                    $hasAbstract = 'true';
-                }
-            }
+            // The export service still requires this parameter.
+            $hasAbstract = in_array('description', array_map('trim', $fullFieldList), true)
+                ? 'true' : 'false';
 
             // Define file encoding
             $encoding = $exportConfig->Encoding->defaultEncoding;
