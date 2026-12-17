@@ -44,6 +44,18 @@ namespace {
     checkSame($values['area']['scores']['adv'], 0.0);
     checkSame($values['license_l1'], ['CC_BY']);
     checkSame((new Driver(['enr_ford_area_str_mv' => ['1']]))->getLrEnrichments(), []);
+    $goals = new Driver([
+        'prd_ods_str_mv' => ['ODS-16', 'ODS-04', 'ODS-01', 'ODS-02', 'ODS-03', 'ODS-18'],
+        'prd_ods_prob_str_mv' => [
+            'ODS-04|0.81149', 'ODS-16|0.38052', 'ODS-01|0', 'ODS-02|1.2', 'ODS-02|bad',
+            'ODS-03|0.4', 'ODS-03|0.5', 'ODS-17|0.9', '0.95',
+        ],
+    ]);
+    checkSame($goals->getLrEnrichments()['ods'], [
+        'ODS-01' => 0.0, 'ODS-02' => null, 'ODS-03' => null, 'ODS-04' => 0.81149, 'ODS-16' => 0.38052,
+    ]);
+    $legacy = new Driver(['prd_ods_str_mv' => ['ODS-04']]);
+    checkSame($legacy->getLrEnrichments()['ods'], ['ODS-04' => null]);
     $multi = new Driver([
         'description' => ["Submitted by repository\n\nLong abstract\n\nShort", 'Short'],
         'summary' => ['Ignored fallback'],

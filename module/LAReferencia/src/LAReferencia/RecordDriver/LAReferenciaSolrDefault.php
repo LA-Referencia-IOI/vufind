@@ -111,6 +111,10 @@ class LAReferenciaSolrDefault extends VuFindSolrDefault
                 }
             }
         }
+        $goals = $this->getLrGoals();
+        if ($goals) {
+            $data['ods'] = $goals;
+        }
         foreach (['license_l1', 'license_l2', 'rights_statement', 'rights_statement_l2', 'jurisdiction', 'copyright'] as $key) {
             $values = $this->getFieldValues(['enr_' . $key . '_str_mv']);
             if ($values) {
@@ -118,6 +122,40 @@ class LAReferenciaSolrDefault extends VuFindSolrDefault
             }
         }
         return $data;
+    }
+
+    /**
+     * Match scores by code, independent of Solr's ordering. Keep the facet
+     * label without a score for legacy documents and conflicting pairs.
+     *
+     * @return array<string, float|null>
+     */
+    private function getLrGoals(): array
+    {
+        $goals = [];
+        foreach ($this->getFieldValues(['prd_ods_str_mv']) as $code) {
+            if (preg_match('/^ODS-(0[1-9]|1[0-7])$/D', $code)) {
+                $goals[$code] = null;
+            }
+        }
+        $scores = [];
+        foreach ($this->getFieldValues(['prd_ods_prob_str_mv']) as $pair) {
+            [$code, $raw] = array_pad(explode('|', $pair, 2), 2, null);
+            if (!array_key_exists($code, $goals) || !is_numeric($raw)) {
+                continue;
+            }
+            $score = (float)$raw;
+            if ($score >= 0 && $score <= 1) {
+                $scores[$code][] = $score;
+            }
+        }
+        foreach ($scores as $code => $values) {
+            if (min($values) === max($values)) {
+                $goals[$code] = $values[0];
+            }
+        }
+        ksort($goals);
+        return $goals;
     }
 
     /**

@@ -37,6 +37,25 @@ The bibliography returns authors, format, year, language, institution, repositor
 
 The default call to getLrEnrichments omits the discipline. Pass true when the profile enables it. Both area and field entries have a code and a scores map with optional prob and adv keys. Each prediction is read independently. For example, an area of 3 with score 0.6784 and a field of 1.6 with score 0.4305 produce high and medium indicators respectively. Preserve both even though the field belongs to area 1. The license_l1, license_l2, jurisdiction and copyright keys hold independent lists when present.
 
+The optional `ods` entry in `getLrEnrichments()` maps each indexed goal code to its score or null. Pair by code regardless of array order. A missing, invalid or conflicting score leaves the label visible without a percentage. The record displays model scores independently of FORD confidence bands.
+
+### Sustainable Development Goals (SDGs)
+
+The RC7 `vufind5lr` crosswalk emits a facet field and a display field for the `dc.subject.prd_ods` qualifier. This example deliberately reverses the order of the stored pairs.
+
+```json
+{
+  "prd_ods_str_mv": ["ODS-04", "ODS-16"],
+  "prd_ods_prob_str_mv": ["ODS-16|0.38051600533909163", "ODS-04|0.8114897922369497"]
+}
+```
+
+The driver returns `ods['ODS-04']` with score 0.8114897922369497 and `ods['ODS-16']` with score 0.38051600533909163. It ignores orphan pairs, out-of-range scores and unknown codes. Valid scores include zero and one. A document without valid codes has no `ods` entry. Legacy documents with codes alone still support filtering and labels.
+
+Use the existing stored, indexed, multi-valued string definition for both fields. Include both in any record field allowlist. Filter on the code field only. Score strings support display, not numeric range queries. Set the publication cutoff per occurrence in ImportEnrichments. Changing it requires validation and reindexing. A theme or translation change alone requires no reindexing.
+
+Run `php module/LAReferencia/tests/record-data.php` on the application checkout. Then run the companion theme's isolated rendering test and verify the assembled portal in staging.
+
 ## Data contract
 
 
@@ -44,6 +63,8 @@ The portal reads Solr documents. It does not open enrichment SQLite files. Check
 
 | Solr fields | Required behavior for the feature |
 |---|---|
+| `prd_ods_str_mv` | Multi-valued SDG codes from `ODS-01` to `ODS-17`. Use these codes for filters and translate them with LREnrich. |
+| `prd_ods_prob_str_mv` | Stored strings such as `ODS-04&#124;0.81149`. Each string pairs one code with its own model score. |
 | `prd_ford_area_str_mv`, `prd_ford_field_str_mv` | Stored FORD codes. Index for filtering and faceting. The driver uses the first code of each prediction. Never substitute the derived enr_ford_area_str_mv. |
 | `prd_ford_area_prob_f`, `prd_ford_field_prob_f` | Stored single numeric scores in [0,1]. Each controls its own displayed indicator. |
 | `prd_ford_area_adv_f`, `prd_ford_field_adv_f` | Single numeric margins retained for technical use. The UI does not use them to classify confidence. |
